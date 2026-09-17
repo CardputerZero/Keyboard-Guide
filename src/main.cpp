@@ -12,10 +12,32 @@
 #include <spdlog/spdlog.h>
 
 #include <cstdio>
+#include <cstring>
 #include <unistd.h>
 
-int main()
+namespace {
+
+// The exit splash repaints the framebuffer after the lesson closes, which only
+// makes sense when the caller keeps ownership of the screen afterwards (the
+// LaunchWizard first-boot flow). Opt in explicitly so the launcher's desktop
+// entry keeps APPLaunch's own home screen untouched.
+constexpr const char* kExitLogoArgument = "--exit-logo";
+
+bool exitLogoRequested(int argc, const char* const* argv)
 {
+    for (int index = 1; index < argc; ++index) {
+        if (argv[index] && std::strcmp(argv[index], kExitLogoArgument) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+int main(int argc, char* argv[])
+{
+    const bool show_exit_logo       = exitLogoRequested(argc, argv);
     constexpr int32_t kScreenWidth  = 320;
     constexpr int32_t kScreenHeight = 170;
 
@@ -55,7 +77,8 @@ int main()
     spdlog::info("Keyboard Guide: exit requested");
     app.stop();
 #if LV_USE_LINUX_FBDEV
-    keyboard_guide::flushExitLogo();
+    if (show_exit_logo)
+        keyboard_guide::flushExitLogo();
 #endif
     keyboard_guide::shutdownLvglHal();
     return 0;

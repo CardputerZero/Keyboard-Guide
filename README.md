@@ -37,3 +37,14 @@ and synchronously flushes it to the framebuffer. This 320 x 170 PNG is installed
 APPLaunch from `APPLaunch/share/images/logo_lcd.png`; it is decoded at runtime,
 not converted into a compiled image asset. A missing or invalid PNG is logged and
 does not prevent exit.
+
+The splash is opt-in: it only runs when the process is started with `--exit-logo`.
+
+```sh
+/usr/share/APPLaunch/bin/M5CardputerZero-Keyboard-Guide --exit-logo
+```
+
+Without the argument the exit leaves the current screen untouched, which is what the
+launcher's own `keyboard-guide.desktop` entry relies on. LaunchWizard passes
+`--exit-logo` because it keeps the display after the first-boot lesson ends. The flag
+is accepted but has no effect on SDL builds.
