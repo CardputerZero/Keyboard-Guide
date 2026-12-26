@@ -14,12 +14,14 @@
 #include <cctype>
 #include <cstdlib>
 #include <iterator>
+#include <string>
 #include <utility>
 
 #if !KEYBOARD_GUIDE_USE_SDL && defined(__linux__)
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <glob.h>
 #include <linux/i2c-dev.h>
 #include <linux/i2c.h>
 #include <linux/input.h>
@@ -164,6 +166,30 @@ const char* configuredModifierStatePath()
 {
     if (const char* value = std::getenv("KEYBOARD_GUIDE_MODIFIER_STATE_PATH"); value && value[0] != '\0') {
         return value;
+    }
+
+    // The TCA8418 sits at i2c address 0x34. CardputerZero maps it on bus 1
+    // (1-0034); CardputerQ exposes the SPI-bridged TCA8418 on another bus
+    // (currently 4-0034). Probe the address suffix instead of hardcoding the
+    // bus number.
+    static std::string discovered_path;
+    discovered_path.clear();
+
+    glob_t matches{};
+    const int glob_result = glob("/sys/bus/i2c/devices/*-0034/modifier_state", 0, nullptr, &matches);
+    if (glob_result == 0) {
+        for (size_t index = 0; index < matches.gl_pathc; ++index) {
+            const char* candidate = matches.gl_pathv[index];
+            if (candidate && ::access(candidate, R_OK) == 0) {
+                discovered_path = candidate;
+                break;
+            }
+        }
+    }
+    globfree(&matches);
+
+    if (!discovered_path.empty()) {
+        return discovered_path.c_str();
     }
     return "/sys/bus/i2c/devices/1-0034/modifier_state";
 }
